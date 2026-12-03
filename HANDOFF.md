@@ -1,6 +1,6 @@
 # Hand-off — what to work on next
 
-_Last updated: 2026-12-03 (pipeline default → Gemini 4 Carbon; Neon added). Previous: Argon + AI Console 2026-10-21._
+_Last updated: 2026-12-03 (pipeline default → Gemini 4 Carbon; Neon added — deployed). Previous: Argon + AI Console 2026-10-21._
 
 `thecodejitsu.com` runs on the MyCoach project (`project-afa815fe-26c6-40c3-a8b`). Operational
 gotchas live in `CLAUDE.md` → *Deployment*. **Read "Deploy reality" below before deploying** — the
@@ -8,7 +8,15 @@ CI/CD only builds images; the actual VM deploy is manual.
 
 ---
 
-## 🧪 Gemini 4 Carbon / Neon (2026-12-03) — ⬜ CODE-COMPLETE, NOT COMMITTED / DEPLOYED
+## 🧪 Gemini 4 Carbon / Neon (2026-12-03) — ✅ DEPLOYED
+
+Commit `13309f2` on `feature/gcp-vm-deploy` (CI run 47079845691 ✅). Deployed to the VM 2026-12-03 09:54 UTC
+(`docker-compose pull && up -d`, no secret refresh); running digests = AR `latest` (video-analysis `sha256:38aec60…`,
+fighter-manager `sha256:2646a03…`, app-client `sha256:f9cbb86…`). Rollback digests (pre-deploy, built 2026-10-21):
+video-analysis `sha256:c77f6e6…`, fighter-manager `sha256:c284e54…`, app-client `sha256:69573fa…`.
+Post-deploy: `/` = 200, `/vid/api/ai-console` unauthenticated = 401, 0 error lines in container logs, live bundle
+says "Gemini 4 Carbon". `AiFeatureConfigs` has **no pipeline override** (only curriculum → Argon, pairing → 3.1 Pro),
+so the pipeline runs on Carbon now.
 
 Agentic-pipeline default `gemini-4-argon` → **`gemini-4-carbon`** (Google's frontier model, 2026-10-28). **`gemini-4-neon`**
 (GA 2026-11-18, Google's stated upgrade path from Argon / 3.1 Pro, cheaper per task) added to the catalog and
@@ -28,10 +36,11 @@ selectable in the AI Console. Argon + 3.1 Pro stay in the catalog for rollback. 
 - Landing page copy now says Gemini 4 Carbon. Backend 211 pass / 6 skipped; frontend 171 pass (Node 22), tsc clean.
 
 **Remaining (in order):**
-1. ⬜ Commit + CI build + manual VM deploy (no `.env` / secret / migration change).
-2. ⬜ In `/console`, check the pipeline card shows **Default** — a saved override (e.g. Argon) beats the new default;
-   **Reset to defaults** if so.
-3. ⬜ **Validate Carbon on a real tape** (event accuracy vs the 3.1-pro baseline — Argon's check was also still
+1. ✅ Commit + CI build + manual VM deploy.
+2. ✅ No pipeline override in `AiFeatureConfigs` (checked via Supabase session pooler, read-only).
+3. ⬜ In `/console`, press **Test model** on the pipeline card — confirms the VM SA (`codejitsu-vm-runtime`) itself
+   reaches Carbon (the pre-deploy smoke tests ran as the user's gcloud account).
+4. ⬜ **Validate Carbon on a real tape** (event accuracy vs the 3.1-pro baseline — Argon's check was also still
    pending). If Carbon isn't clearly better, A/B Neon (+ `XHIGH` on the Head Coach) from the console before
    rolling back.
 
