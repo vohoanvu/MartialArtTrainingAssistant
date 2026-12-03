@@ -160,6 +160,42 @@ describe('AiConsole page - model-dependent controls', () => {
         });
     });
 
+    it("offers only the model's thinking levels and clamps XHIGH when switching to a model without it", async () => {
+        const user = userEvent.setup();
+        let putBody: Record<string, unknown> | null = null;
+        server.use(
+            http.put('/vid/api/ai-console/features/:key', async ({ request }) => {
+                putBody = (await request.json()) as Record<string, unknown>;
+                const feature = mockOverview().features[1];
+                return HttpResponse.json({ ...feature, isOverridden: true, effective: putBody });
+            })
+        );
+        renderPage();
+        await waitForCards();
+
+        const curriculum = card(CURRICULUM);
+        // Argon-like model: no XHIGH option
+        await user.click(curriculum.getByRole('combobox', { name: 'Thinking level' }));
+        expect(await screen.findByRole('option', { name: 'High' })).toBeInTheDocument();
+        expect(screen.queryByRole('option', { name: 'Extra high' })).not.toBeInTheDocument();
+        await user.keyboard('{Escape}');
+
+        // Neon-like model: XHIGH offered and selectable
+        await user.click(curriculum.getByRole('combobox', { name: 'Model' }));
+        await user.click(await screen.findByRole('option', { name: /Gemini Text Only/ }));
+        await user.click(curriculum.getByRole('combobox', { name: 'Thinking level' }));
+        await user.click(await screen.findByRole('option', { name: 'Extra high' }));
+
+        // Back to a model without XHIGH: the level clamps to HIGH instead of failing server validation
+        await user.click(curriculum.getByRole('combobox', { name: 'Model' }));
+        await user.click(await screen.findByRole('option', { name: /Gemini 4 Argon/ }));
+        expect(curriculum.getByRole('combobox', { name: 'Thinking level' })).toHaveTextContent('High');
+        await user.click(curriculum.getByRole('button', { name: 'Save' }));
+
+        await waitFor(() => expect(putBody).not.toBeNull());
+        expect(putBody).toMatchObject({ modelId: 'gemini-4-argon', thinkingLevel: 'HIGH' });
+    });
+
     it('disables models that lack required capabilities', async () => {
         const user = userEvent.setup();
         renderPage();

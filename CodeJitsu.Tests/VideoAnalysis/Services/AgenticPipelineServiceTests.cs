@@ -165,7 +165,7 @@ public class AgenticPipelineServiceTests
     }
 
     [Fact]
-    public async Task Should_SkipExplicitCache_And_SendArgonShapedRequests_When_DefaultModel()
+    public async Task Should_SkipExplicitCache_And_SendGemini4ShapedRequests_When_DefaultModel()
     {
         using var db = InMemoryDbContextFactory.Create();
         var videoId = await SeedAsync(db);
@@ -180,12 +180,12 @@ public class AgenticPipelineServiceTests
 
         await svc.RunPipelineAsync(videoId, CancellationToken.None);
 
-        // Gemini 4 Argon has no explicit caching — the pipeline must not even try.
+        // Gemini 4 Carbon (the default) has no explicit caching — the pipeline must not even try.
         vertex.Verify(v => v.CreateCachedContentAsync(It.IsAny<object>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         Assert.Equal(4, calls.Count);
         foreach (var (model, location, body) in calls)
         {
-            Assert.Equal(GeminiModelCatalog.Gemini4Argon, model);
+            Assert.Equal(GeminiModelCatalog.Gemini4Carbon, model);
             Assert.Equal("global", location);
             // Video first in every phase → identical prefix for Vertex's implicit cache.
             var firstPart = body.GetProperty("contents")[0].GetProperty("parts")[0];
@@ -193,8 +193,8 @@ public class AgenticPipelineServiceTests
             var gen = body.GetProperty("generationConfig");
             var thinking = gen.GetProperty("thinkingConfig");
             Assert.True(thinking.TryGetProperty("thinkingLevel", out _));
-            Assert.False(thinking.TryGetProperty("thinkingBudget", out _)); // a budget is an HTTP 400 on Argon
-            Assert.False(gen.TryGetProperty("temperature", out _));        // ignored by Argon's backend
+            Assert.False(thinking.TryGetProperty("thinkingBudget", out _)); // a budget is an HTTP 400 on Gemini 4
+            Assert.False(gen.TryGetProperty("temperature", out _));        // ignored by the Gemini 4 backend
         }
         // Head Coach gets HIGH thinking, Verifier LOW (defaults).
         Assert.Equal("LOW", calls[2].Body.GetProperty("generationConfig").GetProperty("thinkingConfig").GetProperty("thinkingLevel").GetString());

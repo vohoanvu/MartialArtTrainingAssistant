@@ -210,7 +210,8 @@
       "thinkingLevels": {
         "LOW": "Low",
         "MEDIUM": "Medium",
-        "HIGH": "High"
+        "HIGH": "High",
+        "XHIGH": "Extra high"
       },
       "phases": {
         "title": "Pipeline phases",
@@ -362,7 +363,7 @@
         "description": "Everything below runs live in this demo.",
         "analysis": {
           "title": "Sparring video analysis",
-          "body": "A four-phase agentic pipeline on Gemini 4 Argon profiles the athlete, logs every technique with timestamps, double-checks each call and writes a coaching report.",
+          "body": "A four-phase agentic pipeline on Gemini 4 Carbon profiles the athlete, logs every technique with timestamps, double-checks each call and writes a coaching report.",
           "b1": "Timestamped match timeline",
           "b2": "Technical grade, strengths and weaknesses",
           "b3": "Editable AI feedback"

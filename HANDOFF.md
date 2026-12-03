@@ -1,10 +1,39 @@
 # Hand-off — what to work on next
 
-_Last updated: 2026-08-16 (cost cut: VM resized e2-medium → e2-small). Previous: zone-move incident 2026-07-01._
+_Last updated: 2026-12-03 (pipeline default → Gemini 4 Carbon; Neon added). Previous: Argon + AI Console 2026-10-21._
 
 `thecodejitsu.com` runs on the MyCoach project (`project-afa815fe-26c6-40c3-a8b`). Operational
 gotchas live in `CLAUDE.md` → *Deployment*. **Read "Deploy reality" below before deploying** — the
 CI/CD only builds images; the actual VM deploy is manual.
+
+---
+
+## 🧪 Gemini 4 Carbon / Neon (2026-12-03) — ⬜ CODE-COMPLETE, NOT COMMITTED / DEPLOYED
+
+Agentic-pipeline default `gemini-4-argon` → **`gemini-4-carbon`** (Google's frontier model, 2026-10-28). **`gemini-4-neon`**
+(GA 2026-11-18, Google's stated upgrade path from Argon / 3.1 Pro, cheaper per task) added to the catalog and
+selectable in the AI Console. Argon + 3.1 Pro stay in the catalog for rollback. Single-shot v1 fallback unchanged
+(`gemini-3.1-pro-preview`).
+
+- **Verified live against Vertex (MyCoach, global, 2026-12-03):** both ids return 200; Carbon is access-gated
+  ("verified enterprise customers") but MyCoach has it. Pipeline-shaped request (GCS `fileData` + `responseSchema` +
+  `thinkingLevel`) on a 12 MB BJJ clip → valid JSON events from both (Carbon 21 s, Neon 15 s, ~23k prompt tokens).
+- **Request rules = Argon's:** thinking levels only (budget / MINIMAL → 400), sampling params ignored, no explicit
+  caching (implicit, ≥4,096-token prefix — lower than Argon's 6,144), global/us/eu (only global wired).
+- **Per-model thinking levels (new):** Neon accepts `XHIGH`; **Carbon returns HTTP 400 on `XHIGH`** (verified).
+  `GeminiModelInfo.ThinkingLevels` drives the validator + console picker; `BuildGenerationConfig` and the console's
+  model switch clamp an unsupported level to the nearest one (XHIGH → HIGH). `XHIGH` → 32768 budget on 3.x.
+- **Pricing (Google blog):** Carbon $4 / $20 per 1M in/out after its $2 / $10 intro; Neon $3 / $15; cached input
+  95% off on both. Per analysis this is cents-to-~$1 either way at the 3/24h quota.
+- Landing page copy now says Gemini 4 Carbon. Backend 211 pass / 6 skipped; frontend 171 pass (Node 22), tsc clean.
+
+**Remaining (in order):**
+1. ⬜ Commit + CI build + manual VM deploy (no `.env` / secret / migration change).
+2. ⬜ In `/console`, check the pipeline card shows **Default** — a saved override (e.g. Argon) beats the new default;
+   **Reset to defaults** if so.
+3. ⬜ **Validate Carbon on a real tape** (event accuracy vs the 3.1-pro baseline — Argon's check was also still
+   pending). If Carbon isn't clearly better, A/B Neon (+ `XHIGH` on the Head Coach) from the console before
+   rolling back.
 
 ---
 

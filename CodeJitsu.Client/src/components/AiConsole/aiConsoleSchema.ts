@@ -6,6 +6,7 @@ import {
     AiPhases,
     PHASE_KEYS,
     THINKING_LEVELS,
+    ThinkingLevel,
     ThinkingMode,
 } from './types';
 
@@ -161,7 +162,21 @@ export function applyThinkingMode(s: AiFeatureSettings, mode: ThinkingMode): AiF
     );
 }
 
-/** Switch model: fix location, drop non-applicable thinking field and ignored sampling params. */
+/**
+ * `level` if the model accepts it, else the closest level it does (XHIGH → HIGH on Carbon), mirroring the
+ * server's GeminiModelCatalog.ClampLevel so a level picked for one model stays valid after a model switch.
+ */
+export function clampThinkingLevel(level: ThinkingLevel | null, allowed: ThinkingLevel[]): ThinkingLevel | null {
+    if (level == null || allowed.length === 0 || allowed.includes(level)) return level;
+    const rank = THINKING_LEVELS.indexOf(level);
+    return [...allowed].sort((a, b) => {
+        const da = Math.abs(THINKING_LEVELS.indexOf(a) - rank);
+        const db = Math.abs(THINKING_LEVELS.indexOf(b) - rank);
+        return da - db || THINKING_LEVELS.indexOf(b) - THINKING_LEVELS.indexOf(a);
+    })[0];
+}
+
+/** Switch model: fix location, drop non-applicable thinking field, clamp levels and drop ignored sampling params. */
 export function applyModelChange(
     s: AiFeatureSettings,
     modelId: string,
@@ -173,6 +188,9 @@ export function applyModelChange(
         next.location = model.supportedLocations[0];
     }
     next = applyThinkingMode(next, model.thinkingMode);
+    if (model.thinkingMode === 'level') {
+        next = mapParams(next, (p) => ({ ...p, thinkingLevel: clampThinkingLevel(p.thinkingLevel, model.thinkingLevels) }));
+    }
     if (model.samplingParamsIgnored) {
         next = mapParams(next, (p) => ({ ...p, temperature: null }));
     }

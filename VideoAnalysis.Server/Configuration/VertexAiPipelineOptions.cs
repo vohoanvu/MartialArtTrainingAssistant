@@ -15,7 +15,7 @@ namespace VideoAnalysis.Server.Configuration
 
         /// <summary>
         /// Vertex location used for the pipeline. The proven MyCoach mobile pipeline runs on the GLOBAL
-        /// endpoint (https://aiplatform.googleapis.com), and Gemini 4 Argon is served from global/us/eu only.
+        /// endpoint (https://aiplatform.googleapis.com), and the Gemini 4 models are served from global/us/eu only.
         /// </summary>
         public string Location { get; set; } = "global";
 
@@ -31,10 +31,11 @@ namespace VideoAnalysis.Server.Configuration
         /// <summary>
         /// The ONE model every phase runs on. Sharing a model is what lets phases reuse the video: an explicit
         /// context cache on models that support it (cache ↔ inference model must match), or Vertex's implicit
-        /// prefix cache on models that don't (Gemini 4 Argon). Rollback: <c>VertexAi__Pipeline__ModelId=gemini-3.1-pro-preview</c>
-        /// or pick it in the AI Console.
+        /// prefix cache on models that don't (Gemini 4). Default: Gemini 4 Carbon, Google's frontier model. Alternatives
+        /// (AI Console, or <c>VertexAi__Pipeline__ModelId</c>): <c>gemini-4-neon</c> (cheaper per task),
+        /// <c>gemini-4-argon</c> (previous default), <c>gemini-3.1-pro-preview</c> (pre-Gemini 4 baseline).
         /// </summary>
-        public string ModelId { get; set; } = "gemini-4-argon";
+        public string ModelId { get; set; } = "gemini-4-carbon";
 
         // Per-phase generation settings. ThinkingLevel applies to level-mode models (Gemini 4); ThinkingBudget to
         // budget-mode models (Gemini 3.x) — the request builder translates whichever one the model doesn't take.
@@ -51,7 +52,7 @@ namespace VideoAnalysis.Server.Configuration
         /// <summary>Frames-per-second for video sampling. 0 = phase does not do frame-by-frame work.</summary>
         public int Fps { get; set; }
 
-        /// <summary>Ignored by models whose backend ignores sampling params (Gemini 4 Argon).</summary>
+        /// <summary>Ignored by models whose backend ignores sampling params (Gemini 4).</summary>
         public float Temperature { get; set; }
 
         public int MaxOutputTokens { get; set; }
@@ -59,7 +60,7 @@ namespace VideoAnalysis.Server.Configuration
         /// <summary>Thinking-token budget for budget-mode models. 0 disables thinking for the phase.</summary>
         public int ThinkingBudget { get; set; }
 
-        /// <summary>LOW / MEDIUM / HIGH for level-mode models.</summary>
+        /// <summary>LOW / MEDIUM / HIGH (/ XHIGH on Neon) for level-mode models; clamped to what the model accepts.</summary>
         public string? ThinkingLevel { get; set; }
     }
 }

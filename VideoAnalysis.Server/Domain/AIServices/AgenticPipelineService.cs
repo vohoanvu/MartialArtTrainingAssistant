@@ -22,7 +22,7 @@ namespace VideoAnalysis.Server.Domain.AIServices
     /// <summary>
     /// Orchestrates the 4-phase agentic VLM pipeline (Auto-Profiler → Event Logger → Event Verifier
     /// → Head Coach) on one shared model, reusing the video across phases via an explicit Vertex context
-    /// cache when the model supports it, or Vertex's implicit prefix cache when it doesn't (Gemini 4 Argon).
+    /// cache when the model supports it, or Vertex's implicit prefix cache when it doesn't (Gemini 4 Carbon/Neon/Argon).
     /// Emits per-phase status over SignalR and persists results to the v2 entity tables.
     /// </summary>
     public class AgenticPipelineService : IAgenticPipelineService
@@ -241,8 +241,9 @@ namespace VideoAnalysis.Server.Domain.AIServices
         {
             if (!run.Model.SupportsExplicitCache)
             {
-                // e.g. Gemini 4 Argon: no cachedContents. Every phase sends the video as the FIRST part, so the
-                // identical prefix is picked up by Vertex's implicit cache (≥6,144 tokens) and billed at a discount.
+                // e.g. Gemini 4 (Carbon/Neon/Argon): no cachedContents. Every phase sends the video as the FIRST part,
+                // so the identical prefix is picked up by Vertex's implicit cache (≥4,096 tokens on Carbon/Neon,
+                // ≥6,144 on Argon) and billed at a discount.
                 _logger.LogInformation(
                     "Explicit context caching not supported by {Model}; video {VideoId} relies on implicit prefix caching.",
                     run.Model.Id, videoId);

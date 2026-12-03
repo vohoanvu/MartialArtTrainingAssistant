@@ -48,6 +48,43 @@ public class AiModelConfigurationTests
     }
 
     [Theory]
+    [InlineData("gemini-4-carbon")]
+    [InlineData("gemini-4-neon")]
+    public void Should_ShapeGemini4FrontierModels_LikeArgon(string id)
+    {
+        var info = GeminiModelCatalog.Resolve(id);
+
+        Assert.True(info.IsKnown);
+        Assert.Equal(ThinkingMode.Level, info.ThinkingMode);
+        Assert.False(info.SupportsExplicitCache);
+        Assert.True(info.SupportsVideo);
+        Assert.True(info.SamplingParamsIgnored);
+        Assert.Equal(["global"], info.SupportedLocations);
+    }
+
+    [Theory]
+    [InlineData("gemini-4-neon", "XHIGH", "XHIGH")]  // Neon accepts XHIGH
+    [InlineData("gemini-4-carbon", "XHIGH", "HIGH")] // Carbon 400s on XHIGH → clamp to its highest level
+    [InlineData("gemini-4-argon", "xhigh", "HIGH")]
+    [InlineData("gemini-4-carbon", "LOW", "LOW")]
+    public void Should_ClampThinkingLevel_ToWhatTheModelAccepts(string id, string requested, string expected)
+    {
+        var config = GeminiModelCatalog.BuildGenerationConfig(GeminiModelCatalog.Resolve(id), requested, thinkingBudget: null, temperature: null, maxOutputTokens: null);
+
+        var json = JsonSerializer.SerializeToElement(config);
+        Assert.Equal(expected, json.GetProperty("thinkingConfig").GetProperty("thinkingLevel").GetString());
+    }
+
+    [Fact]
+    public void Should_TranslateXHigh_ToMaxBudget_ForGemini3()
+    {
+        var config = GeminiModelCatalog.BuildGenerationConfig(GeminiModelCatalog.Resolve("gemini-3.1-pro-preview"), "XHIGH", thinkingBudget: null, temperature: null, maxOutputTokens: null);
+
+        var json = JsonSerializer.SerializeToElement(config);
+        Assert.Equal(AiFeatureSettingsValidator.MaxThinkingBudget, json.GetProperty("thinkingConfig").GetProperty("thinkingBudget").GetInt32());
+    }
+
+    [Theory]
     [InlineData("gemini-4-flash", ThinkingMode.Level, false)]
     [InlineData("gemini-10-pro", ThinkingMode.Level, false)]
     [InlineData("gemini-3.5-flash", ThinkingMode.Budget, true)]
@@ -105,6 +142,23 @@ public class AiModelConfigurationTests
         Assert.Contains("phases.profiler.fps", errors.Keys);
     }
 
+    [Theory]
+    [InlineData("gemini-4-carbon", true)]  // Carbon rejects XHIGH (HTTP 400)
+    [InlineData("gemini-4-argon", true)]
+    [InlineData("gemini-4-neon", false)]
+    [InlineData("gemini-4-flash", false)]  // unknown Gemini 4 id: any level; the console test call catches a 400
+    public void Should_ValidateThinkingLevel_AgainstTheModel(string modelId, bool expectError)
+    {
+        var settings = AiModelConfigService.PipelineDefaults(new VertexAiPipelineOptions());
+        settings.ModelId = modelId;
+        settings.Phases!.HeadCoach.ThinkingLevel = "xhigh";
+
+        var errors = AiFeatureSettingsValidator.Validate(Pipeline, settings);
+
+        Assert.Equal(expectError, errors.ContainsKey("phases.headCoach.thinkingLevel"));
+        if (!expectError) Assert.Equal("XHIGH", settings.Phases.HeadCoach.ThinkingLevel);
+    }
+
     [Fact]
     public void Should_NormalizeSettings_ForFeatureKind()
     {
@@ -151,7 +205,7 @@ public class AiModelConfigurationTests
         var svc = CreateConfigService(db);
 
         var before = await svc.GetEffectiveAsync(AiFeatureKeys.VideoAnalysisPipeline);
-        Assert.Equal("gemini-4-argon", before.ModelId);
+        Assert.Equal("gemini-4-carbon", before.ModelId);
         Assert.Equal("HIGH", before.Phases!.HeadCoach.ThinkingLevel);
 
         var update = AiModelConfigService.PipelineDefaults(new VertexAiPipelineOptions());
@@ -160,13 +214,13 @@ public class AiModelConfigurationTests
 
         Assert.True(saved.IsOverridden);
         Assert.Equal("admin@codejitsu.com", saved.UpdatedBy);
-        Assert.Equal("gemini-4-argon", saved.Defaults.ModelId);
+        Assert.Equal("gemini-4-carbon", saved.Defaults.ModelId);
         Assert.Equal("gemini-3.1-pro-preview", (await svc.GetEffectiveAsync(AiFeatureKeys.VideoAnalysisPipeline)).ModelId);
 
         var reset = await svc.ResetAsync(AiFeatureKeys.VideoAnalysisPipeline);
 
         Assert.False(reset.IsOverridden);
-        Assert.Equal("gemini-4-argon", (await svc.GetEffectiveAsync(AiFeatureKeys.VideoAnalysisPipeline)).ModelId);
+        Assert.Equal("gemini-4-carbon", (await svc.GetEffectiveAsync(AiFeatureKeys.VideoAnalysisPipeline)).ModelId);
     }
 
     [Fact]

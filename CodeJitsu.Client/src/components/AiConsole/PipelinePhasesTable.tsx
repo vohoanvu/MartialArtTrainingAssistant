@@ -79,6 +79,7 @@ export function PipelinePhasesTable({
                                         <ThinkingControl
                                             id={`${id}-thinking`}
                                             mode={thinkingMode}
+                                            levels={modelInfo?.thinkingLevels}
                                             level={phase.thinkingLevel}
                                             budget={phase.thinkingBudget}
                                             onLevelChange={(thinkingLevel) => patch(key, { thinkingLevel })}

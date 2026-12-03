@@ -170,6 +170,7 @@ namespace VideoAnalysis.Server.Controllers
             DisplayName = m.DisplayName,
             LaunchStage = m.LaunchStage,
             ThinkingMode = m.ThinkingMode == ThinkingMode.Level ? "level" : "budget",
+            ThinkingLevels = m.ThinkingLevels,
             SupportsExplicitCache = m.SupportsExplicitCache,
             SupportsVideo = m.SupportsVideo,
             SupportsGoogleSearch = m.SupportsGoogleSearch,

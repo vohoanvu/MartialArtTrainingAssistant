@@ -26,8 +26,8 @@ cd CodeJitsu.Client && npm run dev            # Port 5173
 dotnet build
 
 # Run tests
-dotnet test                                                    # Backend: 193 tests (187 pass, 6 skipped)
-cd CodeJitsu.Client && npx vitest run         # Frontend: 138 tests — needs Node 22 (jsdom fails on Node 18)
+dotnet test                                                    # Backend: 217 tests (211 pass, 6 skipped)
+cd CodeJitsu.Client && npx vitest run         # Frontend: 171 tests — needs Node 22 (jsdom fails on Node 18)
 ```
 
 ## Database
@@ -63,7 +63,7 @@ dotnet ef database update --project SharedEntities --startup-project FighterMana
 - API versioning via `Asp.Versioning`
 - SignalR 10 for real-time notifications
 - Technique resource search (`POST /vid/api/youtube/search`, `TechniqueResourceSearchService`): Gemini + Grounding with Google Search on Vertex AI, every YouTube link verified via YouTube Data API v3, keyword-search fallback. Replaced the xAI Grok live search (removed Oct 2026).
-- **GenAI model config**: `GeminiModelCatalog` holds per-model request rules (Gemini 4 Argon = `thinkingLevel` only, no explicit context cache, sampling params ignored; Gemini 3.x = `thinkingBudget`). `AiModelConfigService` resolves each feature's settings = AI Console override (`AiFeatureConfigs` table) ?? appsettings/env defaults. Agentic pipeline default model: `gemini-4-argon`.
+- **GenAI model config**: `GeminiModelCatalog` holds per-model request rules (Gemini 4 Carbon/Neon/Argon = `thinkingLevel` only, no explicit context cache, sampling params ignored; Gemini 3.x = `thinkingBudget`). Allowed thinking levels are per model — Neon adds `XHIGH`, Carbon/Argon reject it (HTTP 400); the validator enforces this and `BuildGenerationConfig` clamps to the nearest accepted level. `AiModelConfigService` resolves each feature's settings = AI Console override (`AiFeatureConfigs` table) ?? appsettings/env defaults. Agentic pipeline default model: `gemini-4-carbon` (Google's frontier model; `gemini-4-neon` is the cheaper-per-task alternative, `gemini-4-argon` the previous default).
 - **AI Console** (`/console`, `api/ai-console`): admin-only model configuration per GenAI feature; admins = `AiConsole__AdminEmails` (env `AI_CONSOLE_ADMIN_EMAILS`, comma-separated; empty = disabled). No role-based admin exists — every SSO user is an Instructor.
 - Testing: xUnit + Moq + EF Core InMemory provider
 

@@ -210,7 +210,8 @@
       "thinkingLevels": {
         "LOW": "Niski",
         "MEDIUM": "Średni",
-        "HIGH": "Wysoki"
+        "HIGH": "Wysoki",
+        "XHIGH": "Bardzo wysoki"
       },
       "phases": {
         "title": "Fazy potoku",
@@ -361,7 +362,7 @@
         "description": "Wszystko poniżej działa na żywo w tym demo.",
         "analysis": {
           "title": "Analiza nagrań sparingów",
-          "body": "Czterofazowy potok agentowy oparty na Gemini 4 Argon profiluje zawodnika, zapisuje każdą technikę ze znacznikiem czasu, weryfikuje każdą decyzję i pisze raport trenerski.",
+          "body": "Czterofazowy potok agentowy oparty na Gemini 4 Carbon profiluje zawodnika, zapisuje każdą technikę ze znacznikiem czasu, weryfikuje każdą decyzję i pisze raport trenerski.",
           "b1": "Oś czasu walki ze znacznikami czasu",
           "b2": "Ocena techniczna, mocne i słabe strony",
           "b3": "Edytowalne informacje zwrotne AI"

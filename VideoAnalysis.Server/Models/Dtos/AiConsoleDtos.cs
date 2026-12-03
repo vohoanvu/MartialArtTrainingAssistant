@@ -88,6 +88,8 @@ namespace VideoAnalysis.Server.Models.Dtos
         public required string DisplayName { get; set; }
         public required string LaunchStage { get; set; }
         public required string ThinkingMode { get; set; }
+        /// <summary>Thinking levels the model accepts (LOW/MEDIUM/HIGH, plus XHIGH on some Gemini 4 models).</summary>
+        public required IReadOnlyList<string> ThinkingLevels { get; set; }
         public bool SupportsExplicitCache { get; set; }
         public bool SupportsVideo { get; set; }
         public bool SupportsGoogleSearch { get; set; }

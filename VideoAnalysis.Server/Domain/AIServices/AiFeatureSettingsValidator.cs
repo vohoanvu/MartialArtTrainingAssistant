@@ -26,6 +26,9 @@ namespace VideoAnalysis.Server.Domain.AIServices
             s.ModelId = (s.ModelId ?? string.Empty).Trim().ToLowerInvariant();
             s.Location = (s.Location ?? string.Empty).Trim().ToLowerInvariant();
 
+            // Thinking levels are checked against the model's own list (Carbon rejects XHIGH, Neon takes it).
+            // Budget-mode models translate any level to a budget, so they accept them all.
+            IReadOnlyList<string> allowedLevels = GeminiModelCatalog.AllThinkingLevels;
             if (!GeminiModelCatalog.IsValidModelId(s.ModelId))
             {
                 Add("modelId", "Model id must be 2-63 chars of lowercase letters, digits, '.' or '-'.");
@@ -33,6 +36,7 @@ namespace VideoAnalysis.Server.Domain.AIServices
             else
             {
                 var model = GeminiModelCatalog.Resolve(s.ModelId);
+                if (model.ThinkingMode == ThinkingMode.Level) allowedLevels = model.ThinkingLevels;
                 if (feature.RequiresVideo && !model.SupportsVideo)
                     Add("modelId", $"{model.DisplayName} does not accept video input.");
                 if (feature.RequiresGoogleSearch && !model.SupportsGoogleSearch)
@@ -57,7 +61,7 @@ namespace VideoAnalysis.Server.Domain.AIServices
                     foreach (var (name, phase) in s.Phases.All())
                     {
                         var prefix = $"phases.{char.ToLowerInvariant(name[0])}{name[1..]}";
-                        phase.ThinkingLevel = ValidateGeneration(prefix, phase.ThinkingLevel, phase.ThinkingBudget, phase.Temperature, phase.MaxOutputTokens, Add);
+                        phase.ThinkingLevel = ValidateGeneration(prefix, allowedLevels, phase.ThinkingLevel, phase.ThinkingBudget, phase.Temperature, phase.MaxOutputTokens, Add);
                         if (phase.Fps is < 0 or > MaxFps) Add($"{prefix}.fps", $"FPS must be between 0 and {MaxFps}.");
                     }
                 }
@@ -65,7 +69,7 @@ namespace VideoAnalysis.Server.Domain.AIServices
             else
             {
                 s.Phases = null;
-                s.ThinkingLevel = ValidateGeneration(null, s.ThinkingLevel, s.ThinkingBudget, s.Temperature, s.MaxOutputTokens, Add);
+                s.ThinkingLevel = ValidateGeneration(null, allowedLevels, s.ThinkingLevel, s.ThinkingBudget, s.Temperature, s.MaxOutputTokens, Add);
             }
 
             if (feature.Kind == AiFeatureKinds.Search)
@@ -82,13 +86,13 @@ namespace VideoAnalysis.Server.Domain.AIServices
             return errors.ToDictionary(e => e.Key, e => e.Value.ToArray());
         }
 
-        private static string? ValidateGeneration(string? prefix, string? thinkingLevel, int? thinkingBudget, float? temperature, int? maxOutputTokens, Action<string, string> add)
+        private static string? ValidateGeneration(string? prefix, IReadOnlyList<string> allowedLevels, string? thinkingLevel, int? thinkingBudget, float? temperature, int? maxOutputTokens, Action<string, string> add)
         {
             string Field(string name) => prefix == null ? name : $"{prefix}.{name}";
 
             var level = string.IsNullOrWhiteSpace(thinkingLevel) ? null : thinkingLevel.Trim().ToUpperInvariant();
-            if (level != null && !GeminiModelCatalog.ThinkingLevels.Contains(level))
-                add(Field("thinkingLevel"), "Thinking level must be LOW, MEDIUM or HIGH.");
+            if (level != null && !allowedLevels.Contains(level))
+                add(Field("thinkingLevel"), $"Thinking level must be one of: {string.Join(", ", allowedLevels)}.");
             if (thinkingBudget is < 0 or > MaxThinkingBudget)
                 add(Field("thinkingBudget"), $"Thinking budget must be between 0 and {MaxThinkingBudget}.");
             if (temperature is < 0f or > 2f)

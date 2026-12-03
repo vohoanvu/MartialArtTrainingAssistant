@@ -13,11 +13,16 @@ namespace VideoAnalysis.Server.Domain.AIServices
     }
 
     /// <summary>Request-shape capabilities of a Vertex AI Gemini model.</summary>
+    /// <param name="ThinkingLevels">
+    /// Levels the model accepts (level-mode models; any other level is an HTTP 400). Budget-mode models list the
+    /// levels that translate to a budget.
+    /// </param>
     public sealed record GeminiModelInfo(
         string Id,
         string DisplayName,
         string LaunchStage,
         ThinkingMode ThinkingMode,
+        IReadOnlyList<string> ThinkingLevels,
         bool SupportsExplicitCache,
         bool SupportsVideo,
         bool SupportsGoogleSearch,
@@ -33,27 +38,45 @@ namespace VideoAnalysis.Server.Domain.AIServices
     /// </summary>
     public static class GeminiModelCatalog
     {
+        public const string Gemini4Carbon = "gemini-4-carbon";
+        public const string Gemini4Neon = "gemini-4-neon";
         public const string Gemini4Argon = "gemini-4-argon";
 
-        public static readonly string[] ThinkingLevels = ["LOW", "MEDIUM", "HIGH"];
+        /// <summary>Every thinking level any model accepts, lowest first.</summary>
+        public static readonly string[] AllThinkingLevels = ["LOW", "MEDIUM", "HIGH", "XHIGH"];
+        private static readonly string[] StandardThinkingLevels = ["LOW", "MEDIUM", "HIGH"];
 
         private static readonly Regex ModelIdPattern = new(@"^[a-z0-9][a-z0-9.\-]{1,62}$", RegexOptions.Compiled);
         private static readonly Regex LocationPattern = new(@"^(global|[a-z]+-[a-z]+[0-9]{1,2})$", RegexOptions.Compiled);
 
+        // All Gemini 4 models: thinking levels only (thinking_budget / MINIMAL → HTTP 400), no explicit context
+        // caching (implicit only — the pipeline sends the video first so phases share a prefix), and the backend
+        // ignores temperature/top_p/top_k. Vertex serves them from global + the us/eu multi-regions; only global is
+        // wired here (VertexRestClient builds regional hosts, not multi-region ones).
         public static IReadOnlyList<GeminiModelInfo> Models { get; } =
         [
-            // GA 2026-10-13. Thinking levels only (thinking_budget / MINIMAL → HTTP 400), no explicit
-            // context caching (implicit only, ≥6,144-token shared prefix), temperature/top_p/top_k are
-            // ignored by the backend. Vertex locations: global, us, eu — only global is wired here.
-            new(Gemini4Argon, "Gemini 4 Argon", "GA", ThinkingMode.Level,
+            // Google's frontier model (2026-10-28; access-gated to verified enterprise customers — MyCoach has it,
+            // smoke-tested with a video + responseSchema on 2026-12-03). Rejects XHIGH. Implicit cache ≥4,096 tokens.
+            new(Gemini4Carbon, "Gemini 4 Carbon", "GA", ThinkingMode.Level, StandardThinkingLevels,
                 SupportsExplicitCache: false, SupportsVideo: true, SupportsGoogleSearch: true,
                 SamplingParamsIgnored: true, SupportedLocations: ["global"],
-                Notes: "Thinking levels only; implicit caching only (the shared video prefix is discounted automatically); temperature is ignored."),
-            new("gemini-3.1-pro-preview", "Gemini 3.1 Pro (Preview)", "Preview", ThinkingMode.Budget,
+                Notes: "Google's frontier Gemini 4 model and the agentic-pipeline default. Thinking LOW/MEDIUM/HIGH; implicit caching only; temperature is ignored."),
+            // GA 2026-11-18. Google's upgrade path from Argon / 3.1 Pro; cheaper per task than Carbon. Adds XHIGH;
+            // frequency/presence penalties and candidateCount > 1 are HTTP 400 (never sent here).
+            new(Gemini4Neon, "Gemini 4 Neon", "GA", ThinkingMode.Level, AllThinkingLevels,
+                SupportsExplicitCache: false, SupportsVideo: true, SupportsGoogleSearch: true,
+                SamplingParamsIgnored: true, SupportedLocations: ["global"],
+                Notes: "Balanced Gemini 4 model, cheaper per task than Carbon. Thinking LOW/MEDIUM/HIGH/XHIGH; implicit caching only; temperature is ignored."),
+            // GA 2026-10-13. Implicit cache ≥6,144 tokens.
+            new(Gemini4Argon, "Gemini 4 Argon", "GA", ThinkingMode.Level, StandardThinkingLevels,
+                SupportsExplicitCache: false, SupportsVideo: true, SupportsGoogleSearch: true,
+                SamplingParamsIgnored: true, SupportedLocations: ["global"],
+                Notes: "Previous agentic-pipeline model. Thinking levels only; implicit caching only (the shared video prefix is discounted automatically); temperature is ignored."),
+            new("gemini-3.1-pro-preview", "Gemini 3.1 Pro (Preview)", "Preview", ThinkingMode.Budget, StandardThinkingLevels,
                 SupportsExplicitCache: true, SupportsVideo: true, SupportsGoogleSearch: true,
                 SamplingParamsIgnored: false, SupportedLocations: ["global"],
-                Notes: "Previous agentic-pipeline model; supports explicit context caching across phases."),
-            new("gemini-3.1-flash-lite-preview", "Gemini 3.1 Flash-Lite (Preview)", "Preview", ThinkingMode.Budget,
+                Notes: "Pre-Gemini 4 pipeline baseline; supports explicit context caching across phases."),
+            new("gemini-3.1-flash-lite-preview", "Gemini 3.1 Flash-Lite (Preview)", "Preview", ThinkingMode.Budget, StandardThinkingLevels,
                 SupportsExplicitCache: true, SupportsVideo: true, SupportsGoogleSearch: true,
                 SamplingParamsIgnored: false, SupportedLocations: ["global"],
                 Notes: "Low-cost text model used by curriculum and pairing."),
@@ -69,10 +92,12 @@ namespace VideoAnalysis.Server.Domain.AIServices
             var known = Models.FirstOrDefault(m => string.Equals(m.Id, modelId, StringComparison.OrdinalIgnoreCase));
             if (known != null) return known;
 
-            // Gemini 4+ follows the Argon request rules; anything else keeps the 3.x (budget) shape.
+            // Gemini 4+ follows the Gemini 4 request rules; anything else keeps the 3.x (budget) shape. A custom id
+            // may take any level — the console's "Test model" call surfaces a 400 for one it rejects.
             bool isGen4Plus = Regex.IsMatch(modelId, @"^gemini-([4-9]|\d{2,})");
             return new GeminiModelInfo(modelId, modelId, "Custom",
                 isGen4Plus ? ThinkingMode.Level : ThinkingMode.Budget,
+                isGen4Plus ? AllThinkingLevels : StandardThinkingLevels,
                 SupportsExplicitCache: !isGen4Plus, SupportsVideo: true, SupportsGoogleSearch: true,
                 SamplingParamsIgnored: isGen4Plus, SupportedLocations: [], Notes: null, IsKnown: false);
         }
@@ -88,8 +113,24 @@ namespace VideoAnalysis.Server.Domain.AIServices
         {
             "LOW" => 2048,
             "HIGH" => 16384,
+            "XHIGH" => 32768,
             _ => 8192,
         };
+
+        /// <summary>
+        /// <paramref name="level"/> if <paramref name="model"/> accepts it, else the closest level it does accept
+        /// (e.g. XHIGH → HIGH on Carbon), so a level saved for one model never 400s after a model switch.
+        /// </summary>
+        public static string ClampLevel(GeminiModelInfo model, string level)
+        {
+            if (model.ThinkingLevels.Count == 0 || model.ThinkingLevels.Contains(level)) return level;
+            int rank = Array.IndexOf(AllThinkingLevels, level);
+            if (rank < 0) return level; // not a level we know; let Vertex report it
+            return model.ThinkingLevels
+                .OrderBy(l => Math.Abs(Array.IndexOf(AllThinkingLevels, l) - rank))
+                .ThenByDescending(l => Array.IndexOf(AllThinkingLevels, l))
+                .First();
+        }
 
         /// <summary>
         /// Builds a <c>generationConfig</c> that is valid for <paramref name="model"/>: emits
@@ -123,7 +164,7 @@ namespace VideoAnalysis.Server.Domain.AIServices
                 var level = !string.IsNullOrWhiteSpace(thinkingLevel)
                     ? thinkingLevel.ToUpperInvariant()
                     : thinkingBudget is { } b ? BudgetToLevel(b) : null;
-                if (level != null) config["thinkingConfig"] = new Dictionary<string, object> { ["thinkingLevel"] = level };
+                if (level != null) config["thinkingConfig"] = new Dictionary<string, object> { ["thinkingLevel"] = ClampLevel(model, level) };
             }
             else
             {

@@ -191,6 +191,7 @@ export function ModelSettingsFields({
                         <ThinkingControl
                             id={`${idPrefix}-thinking`}
                             mode={thinkingMode}
+                            levels={modelInfo?.thinkingLevels}
                             level={settings.thinkingLevel}
                             budget={settings.thinkingBudget}
                             onLevelChange={(thinkingLevel) => onChange({ ...settings, thinkingLevel })}

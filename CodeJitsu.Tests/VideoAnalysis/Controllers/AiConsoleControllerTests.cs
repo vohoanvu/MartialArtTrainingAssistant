@@ -109,6 +109,9 @@ public class AiConsoleControllerTests
         var argon = Assert.Single(overview.Models, m => m.Id == "gemini-4-argon");
         Assert.Equal("level", argon.ThinkingMode);
         Assert.True(argon.SamplingParamsIgnored);
+        // Per-model thinking levels drive the console's level picker.
+        Assert.Equal(["LOW", "MEDIUM", "HIGH"], Assert.Single(overview.Models, m => m.Id == "gemini-4-carbon").ThinkingLevels);
+        Assert.Equal(["LOW", "MEDIUM", "HIGH", "XHIGH"], Assert.Single(overview.Models, m => m.Id == "gemini-4-neon").ThinkingLevels);
     }
 
     [Fact]

@@ -38,7 +38,7 @@ const tknqUrl =(placement: string) =>
     `https://tknq.io/?utm_source=codejitsu&utm_medium=referral&utm_campaign=demo_landing&utm_content=${placement}`;
 
 // Technology names are proper nouns, so they are not translated.
-const STACK = ['Gemini 4 Argon', 'Vertex AI', 'Google Search grounding', 'YouTube Data API', '.NET 10', 'React 19', 'Supabase PostgreSQL', 'Google Cloud'];
+const STACK = ['Gemini 4 Carbon','Vertex AI', 'Google Search grounding', 'YouTube Data API', '.NET 10', 'React 19', 'Supabase PostgreSQL', 'Google Cloud'];
 
 const LandingPage: React.FC = () => {
     const { t } = useTranslation();

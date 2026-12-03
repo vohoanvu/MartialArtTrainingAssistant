@@ -7,6 +7,8 @@ import { THINKING_LEVELS, ThinkingLevel, ThinkingMode } from './types';
 interface ThinkingControlProps {
     id?: string;
     mode: ThinkingMode;
+    /** Levels the selected model accepts; defaults to every level (custom / unknown model). */
+    levels?: ThinkingLevel[];
     level: ThinkingLevel | null;
     budget: number | null;
     onLevelChange: (level: ThinkingLevel | null) => void;
@@ -19,10 +21,11 @@ interface ThinkingControlProps {
 
 const MODEL_DEFAULT = '__default__';
 
-/** Level select (LOW/MEDIUM/HIGH or model default) or numeric budget input, depending on `mode`. */
+/** Level select (the model's levels or model default) or numeric budget input, depending on `mode`. */
 export function ThinkingControl({
     id,
     mode,
+    levels,
     level,
     budget,
     onLevelChange,
@@ -63,7 +66,7 @@ export function ThinkingControl({
             </SelectTrigger>
             <SelectContent>
                 <SelectItem value={MODEL_DEFAULT}>{t('aiConsole.fields.modelDefault')}</SelectItem>
-                {THINKING_LEVELS.map((l) => (
+                {(levels?.length ? levels : THINKING_LEVELS).map((l) => (
                     <SelectItem key={l} value={l}>
                         {t(`aiConsole.thinkingLevels.${l}`)}
                     </SelectItem>

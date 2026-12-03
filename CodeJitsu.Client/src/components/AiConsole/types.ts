@@ -5,7 +5,7 @@ export type FeatureKey =
     | 'fighter-pairing'
     | 'technique-search';
 
-export type ThinkingLevel = 'LOW' | 'MEDIUM' | 'HIGH';
+export type ThinkingLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'XHIGH';
 export type ThinkingMode = 'level' | 'budget';
 export type FeatureKind = 'pipeline' | 'generation' | 'search';
 export type PhaseKey = 'profiler' | 'eventLogger' | 'verifier' | 'headCoach';
@@ -15,6 +15,8 @@ export interface AiModelInfo {
     displayName: string;
     launchStage: 'GA' | 'Preview';
     thinkingMode: ThinkingMode;
+    /** Levels the model accepts (e.g. Gemini 4 Neon adds XHIGH; Carbon rejects it). */
+    thinkingLevels: ThinkingLevel[];
     supportsExplicitCache: boolean;
     supportsVideo: boolean;
     supportsGoogleSearch: boolean;
@@ -76,4 +78,5 @@ export interface AiModelTestResult {
 }
 
 export const PHASE_KEYS: PhaseKey[] = ['profiler', 'eventLogger', 'verifier', 'headCoach'];
-export const THINKING_LEVELS: ThinkingLevel[] = ['LOW', 'MEDIUM', 'HIGH'];
+/** Every level any model accepts, lowest first. */
+export const THINKING_LEVELS: ThinkingLevel[] = ['LOW', 'MEDIUM', 'HIGH', 'XHIGH'];
